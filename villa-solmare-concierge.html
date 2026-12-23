@@ -1,0 +1,912 @@
+ <!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Villa Solmare Suites — Concierge AI Demo</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --surface: #ffffff;
+      --surface-soft: #faf8f4;
+      --ink: #10212b;
+      --muted: #5a6b75;
+      --navy: #0e3a53;
+      --navy-2: #175676;
+      --border: #e5dfd3;
+      --ok: #166534;
+      --ok-bg: #dcfce7;
+      --shadow: 0 18px 45px rgba(16, 33, 43, 0.12);
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background:
+        radial-gradient(circle at 15% 0%, rgba(23, 86, 118, 0.12), transparent 45%),
+        radial-gradient(circle at 90% 100%, rgba(201, 155, 91, 0.16), transparent 45%),
+        var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+    }
+
+    .app-shell {
+      max-width: 460px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    .topbar {
+      background: linear-gradient(145deg, var(--navy), var(--navy-2));
+      color: #fff;
+      padding: 18px 18px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #f3d7a6;
+      font-weight: 700;
+    }
+
+    .brand-title {
+      margin: 2px 0 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    .controls-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lang-group {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 2px;
+      border-radius: 999px;
+    }
+
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .lang-btn.active {
+      background: #fff;
+      color: var(--navy);
+    }
+
+    .icon-btn {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 15px;
+      display: grid;
+      place-items: center;
+    }
+
+    .guest-strip {
+      margin-top: 12px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      gap: 8px;
+    }
+
+    .code-pill {
+      background: #fff;
+      color: var(--navy);
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      border: 0;
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      padding: 12px 12px 10px;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .quick-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 9px 3px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .quick-btn:active { transform: scale(0.97); }
+    .quick-btn.active {
+      border-color: var(--navy-2);
+      box-shadow: 0 0 0 2px rgba(23, 86, 118, 0.14);
+    }
+
+    .quick-emoji { font-size: 17px; line-height: 1; }
+    .quick-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--ink);
+      text-align: center;
+      line-height: 1.15;
+    }
+
+    .info-card {
+      margin: 12px 14px 0;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: none;
+    }
+
+    .info-card.open { display: block; }
+
+    .info-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .info-title { font-weight: 700; font-size: 14px; color: var(--navy); }
+    .close-link {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 7px 0;
+      border-top: 1px dashed var(--border);
+      font-size: 13px;
+    }
+
+    .kv-row:first-of-type { border-top: 0; padding-top: 0; }
+
+    .copy-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--navy);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    #miniMap {
+      width: 100%;
+      height: 205px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .map-note {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .action-links {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill-link {
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--navy);
+      color: #fff;
+    }
+
+    .pill-link.secondary {
+      background: #eef4f7;
+      color: var(--navy);
+    }
+
+    .chat-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      gap: 10px;
+    }
+
+    .mode-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 0 2px;
+    }
+
+    .badge-mode {
+      background: var(--ok-bg);
+      color: var(--ok);
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .chips-scroll {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+
+    .chips-scroll::-webkit-scrollbar { display: none; }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--ink);
+      font-size: 12px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .messages {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 260px;
+      max-height: 50dvh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .msg {
+      max-width: 86%;
+      padding: 11px 13px;
+      border-radius: 16px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      white-space: pre-line;
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 5px;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: var(--navy);
+      color: #fff;
+      border-bottom-right-radius: 5px;
+    }
+
+    .composer {
+      display: flex;
+      gap: 8px;
+      padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      background: #fff;
+      position: sticky;
+      bottom: 0;
+    }
+
+    .composer input {
+      flex: 1;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      border-radius: 14px;
+      padding: 11px 13px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .composer input:focus { border-color: var(--navy-2); }
+
+    .send-btn {
+      border: 0;
+      background: var(--navy);
+      color: #fff;
+      border-radius: 14px;
+      padding: 0 16px;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(16, 33, 43, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      background: #fff;
+      border-radius: 22px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .modal h3 { margin: 0 0 6px; font-size: 17px; }
+    .modal p { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); }
+    .modal label { display: block; font-size: 12px; font-weight: 700; margin: 10px 0 4px; }
+    .modal input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      background: var(--ink);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 60;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div>
+          <div class="brand-eyebrow">Digital Guest Guide · Bibione</div>
+          <h1 class="brand-title">Villa Solmare Suites</h1>
+          <p class="brand-sub">Via del Mare 42, 30028 Bibione (VE)</p>
+        </div>
+        <div class="controls-right">
+          <div class="lang-group" role="group" aria-label="Lingua">
+            <button class="lang-btn active" data-lang="it">IT</button>
+            <button class="lang-btn" data-lang="en">EN</button>
+            <button class="lang-btn" data-lang="de">DE</button>
+          </div>
+          <button class="icon-btn" id="openSettings" title="Impostazioni Demo / API">⚙️</button>
+        </div>
+      </div>
+
+      <div class="guest-strip">
+        <span>Suite 02 · Self Check-in</span>
+        <button class="code-pill" id="guestCodeBtn" title="Copia codice">Cod. 481920#</button>
+      </div>
+    </header>
+
+    <nav class="quick-grid" aria-label="Azioni rapide">
+      <button class="quick-btn" data-panel="wifi"><span class="quick-emoji">📶</span><span class="quick-label" data-i18n="q_wifi">Wi-Fi</span></button>
+      <button class="quick-btn" data-panel="access"><span class="quick-emoji">🔑</span><span class="quick-label" data-i18n="q_access">Accesso</span></button>
+      <button class="quick-btn" data-panel="map"><span class="quick-emoji">🗺️</span><span class="quick-label" data-i18n="q_map">Mappa</span></button>
+      <button class="quick-btn" data-panel="costs"><span class="quick-emoji">💶</span><span class="quick-label" data-i18n="q_costs">Extra</span></button>
+      <button class="quick-btn" data-panel="rules"><span class="quick-emoji">🌡️</span><span class="quick-label" data-i18n="q_rules">Regole</span></button>
+      <button class="quick-btn" data-panel="sos"><span class="quick-emoji">🆘</span><span class="quick-label" data-i18n="q_sos">SOS</span></button>
+    </nav>
+
+    <section class="info-card" id="infoCard" aria-live="polite"></section>
+
+    <main class="chat-section">
+      <div class="mode-banner">
+        <span id="chatLabel">Assistente AI della struttura</span>
+        <span class="badge-mode" id="modeBadge">Demo Locale Attiva</span>
+      </div>
+
+      <div class="chips-scroll" id="chipsRow"></div>
+      <div class="messages" id="messages"></div>
+    </main>
+
+    <form class="composer" id="chatForm">
+      <input id="chatInput" type="text" autocomplete="off" placeholder="Chiedi del Wi-Fi, late check-out, extra, mappa..." />
+      <button class="send-btn" type="submit" id="sendBtn">Invia</button>
+    </form>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h3>Impostazioni Demo Host</h3>
+      <p>Personalizza il codice ospite per le prove dal vivo. Se inserisci una chiave Gemini API, la chat userà il modello reale; altrimenti resta attiva la risposta verificata sulla scheda.</p>
+      <label for="codeInput">Codice accesso ospite (es. 481920#)</label>
+      <input id="codeInput" type="text" value="481920#" />
+      <label for="apiKeyInput">Gemini API Key (opzionale, solo locale)</label>
+      <input id="apiKeyInput" type="password" placeholder="AIza..." />
+      <label for="modelInput">Modello Gemini</label>
+      <input id="modelInput" type="text" value="gemini-2.5-flash" />
+      <div class="modal-actions">
+        <button class="copy-btn" id="clearKeyBtn" type="button">Rimuovi chiave</button>
+        <button class="send-btn" id="saveSettingsBtn" type="button">Salva</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Copiato</div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const KB = {
+      name: "Villa Solmare Suites",
+      address: "Via del Mare 42, 30028 Bibione (VE)",
+      coords: [45.6398, 13.0462],
+      host: "Marco",
+      phone: "+39 340 123 4567",
+      wa: "https://wa.me/393401234567",
+      mapsUrl: "https://www.google.com/maps/search/?api=1&query=Bibione+Via+del+Mare+42",
+      wifiSsid: "VillaSolmare_Guest",
+      wifiPass: "SoleMare2026!",
+      bikeCode: "SOLMARE10"
+    };
+
+    const TEXTS = {
+      it: {
+        q_wifi: "Wi-Fi", q_access: "Accesso", q_map: "Mappa", q_costs: "Extra", q_rules: "Regole", q_sos: "SOS",
+        chatLabel: "Assistente AI della struttura", placeholder: "Chiedi del Wi-Fi, late check-out, extra, mappa...", send: "Invia",
+        welcome: "Ciao! Sono l'assistente di Villa Solmare Suites. Chiedimi orari, codici, Wi-Fi, costi extra, mappa o dove mangiare a Bibione.",
+        chips: ["Posso fare late check-out gratis?", "A che ora è il check out", "Dov'è la spiaggia?", "Dove butto la plastica?", "Codice sconto bici?"],
+        checkin: "Check-in 15:00-22:00 (self check-in 24/7 con tastierino Vikings). Codice ospite: {code}.",
+        checkout: "Check-out entro le 10:00. Lascia le chiavi sul tavolo in cucina e spegni clima/luci.",
+        luggage: "Deposito bagagli gratuito al piano terra con codice 2580# (10:00-18:00).",
+        parking: "1 posto auto gratuito nel cortile interno + parcheggio pubblico gratuito in Piazza del Sole (150 m).",
+        wifi: "Rete: VillaSolmare_Guest · Password: SoleMare2026!.",
+        climate: "Daikin a parete (22-23°C estate, 20°C inverno; si spegne se la portafinestra resta aperta oltre 2 min). Induzione: tieni premuto ON 2s.",
+        recycling: "Vano legno sul retro: Umido (Lun/Mer/Ven), Plastica (Mar), Carta (Gio), Vetro (campana verde Via del Mare/Via Pini), Secco (Sab).",
+        bike: "Cicli Adriatico (200 m) - sconto 10% con codice SOLMARE10.",
+        food: "Colazione: Caffè Aurora (150 m, 07:00). Pizzeria: Da Gigi (5 min a piedi). Pesce: Osteria la Laguna (8 min a piedi).",
+        beach: "Settore 12 (400 m a piedi) - 1 ombrellone + 2 lettini inclusi con voucher PDF. Faro a 15 min in bici, Terme a 1,2 km.",
+        mapReply: "Indirizzo: Via del Mare 42, 30028 Bibione (VE). Ho aperto la minimappa qui sopra.",
+        extrasReply: [
+          "I cambi orario e i servizi extra non sono gratuiti di default:",
+          "- Late check-out (fino alle 13:00, su disponibilità): 35 EUR.",
+          "- Early check-in (dalle 12:00, su disponibilità): 25 EUR.",
+          "- Pulizia extra / cambio biancheria: 40 EUR.",
+          "- Animali domestici (solo piano terra): 15 EUR/notte.",
+          "- Tassa di soggiorno: già gestita online/Stripe.",
+          "Per conferma scrivi a Marco su WhatsApp (+39 340 123 4567)."
+        ].join("\n"),
+        fallback: "Non ho questa informazione confermata nella scheda. Scrivi a Marco su WhatsApp (+39 340 123 4567)."
+      },
+      en: {
+        q_wifi: "Wi-Fi", q_access: "Access", q_map: "Map", q_costs: "Extras", q_rules: "Rules", q_sos: "SOS",
+        chatLabel: "Property AI Concierge", placeholder: "Ask about Wi-Fi, late check-out, extras, map...", send: "Send",
+        welcome: "Hi! I'm the Villa Solmare Suites assistant. Ask about check-in/out, Wi-Fi, extras, map, or beach.",
+        chips: ["Can I get free late check-out?", "What time is check out", "Where is the beach?", "Where does plastic go?", "Bike discount code?"],
+        checkin: "Check-in 15:00-22:00 (24/7 self check-in via Vikings keypad). Guest code: {code}.",
+        checkout: "Check-out by 10:00. Leave keys on the kitchen table and turn off AC/lights.",
+        luggage: "Free luggage storage on the ground floor with code 2580# (10:00-18:00).",
+        parking: "1 free spot in the courtyard + free public parking at Piazza del Sole (150 m).",
+        wifi: "Network: VillaSolmare_Guest · Password: SoleMare2026!.",
+        climate: "Wall Daikin AC (22-23°C summer, 20°C winter; turns off if balcony door stays open >2 min). Induction: hold ON for 2s.",
+        recycling: "Back wooden shed: Organics (Mon/Wed/Fri), Plastic (Tue), Paper (Thu), Glass (green bell Via del Mare/Via Pini), Residual (Sat).",
+        bike: "Cicli Adriatico (200 m) - 10% off with code SOLMARE10.",
+        food: "Breakfast: Caffè Aurora (150 m, 07:00). Pizza: Da Gigi (5 min walk). Seafood: Osteria la Laguna (8 min walk).",
+        beach: "Sector 12 (400 m walk) - 1 umbrella + 2 sunbeds included with PDF voucher. Lighthouse 15 min by bike, Thermal baths 1.2 km.",
+        mapReply: "Address: Via del Mare 42, 30028 Bibione (VE). I opened the mini-map above.",
+        extrasReply: [
+          "Time changes and extras are not free by default:",
+          "- Late check-out (until 13:00, subject to availability): EUR 35.",
+          "- Early check-in (from 12:00, subject to availability): EUR 25.",
+          "- Extra cleaning / linen change: EUR 40.",
+          "- Pets (ground floor only): EUR 15/night.",
+          "- Tourist tax: handled online/Stripe.",
+          "For confirmation message Marco on WhatsApp (+39 340 123 4567)."
+        ].join("\n"),
+        fallback: "I don't have that confirmed in the guide. Please message Marco on WhatsApp (+39 340 123 4567)."
+      },
+      de: {
+        q_wifi: "WLAN", q_access: "Zugang", q_map: "Karte", q_costs: "Extras", q_rules: "Regeln", q_sos: "SOS",
+        chatLabel: "KI-Concierge der Unterkunft", placeholder: "Frag nach WLAN, Late Check-out, Extras, Karte...", send: "Senden",
+        welcome: "Hallo! Ich bin der Assistent der Villa Solmare Suites. Frag nach Check-in/out, WLAN, Extras oder Strand.",
+        chips: ["Gratis Late Check-out?", "Wann ist Check-out?", "Wo ist der Strand?", "Wohin mit Plastik?", "Fahrrad-Rabatt?"],
+        checkin: "Check-in 15:00-22:00 (24/7 Self-Check-in mit Vikings-Tastatur). Gastcode: {code}.",
+        checkout: "Check-out bis 10:00. Schlüssel auf den Küchentisch legen, Klimaanlage/Licht aus.",
+        luggage: "Kostenlose Gepäckaufbewahrung im Erdgeschoss mit Code 2580# (10:00-18:00).",
+        parking: "1 Gratisplatz im Hof + kostenlose Parkplätze an der Piazza del Sole (150 m).",
+        wifi: "Netzwerk: VillaSolmare_Guest · Passwort: SoleMare2026!.",
+        climate: "Daikin-Klimaanlage (22-23°C Sommer, 20°C Winter; aus bei Balkontür >2 Min.). Induktion: ON 2 Sek. halten.",
+        recycling: "Holzschuppen hinten: Bio (Mo/Mi/Fr), Plastik (Di), Papier (Do), Glas (Via del Mare/Via Pini), Restmüll (Sa).",
+        bike: "Cicli Adriatico (200 m) - 10% Rabatt mit Code SOLMARE10.",
+        food: "Frühstück: Caffè Aurora (150 m, 07:00). Pizza: Da Gigi (5 Min. zu Fuß). Fisch: Osteria la Laguna (8 Min. zu Fuß).",
+        beach: "Sektor 12 (400 m zu Fuß) - 1 Schirm + 2 Liegen inkl. per PDF-Voucher. Leuchtturm 15 Min. mit Rad, Therme 1,2 km.",
+        mapReply: "Adresse: Via del Mare 42, 30028 Bibione (VE). Die Minikarte ist oben geöffnet.",
+        extrasReply: [
+          "Zeitänderungen und Extras sind nicht standardmäßig kostenlos:",
+          "- Late Check-out (bis 13:00, nach Verfügbarkeit): 35 EUR.",
+          "- Early Check-in (ab 12:00, nach Verfügbarkeit): 25 EUR.",
+          "- Zusatzreinigung / Wäschewechsel: 40 EUR.",
+          "- Haustiere (nur Erdgeschoss): 15 EUR/Nacht.",
+          "- Kurtaxe: online/Stripe geregelt.",
+          "Zur Bestätigung schreib Marco auf WhatsApp (+39 340 123 4567)."
+        ].join("\n"),
+        fallback: "Diese Info ist im Guide nicht bestätigt. Schreib Marco auf WhatsApp (+39 340 123 4567)."
+      }
+    };
+
+    let lang = "it";
+    let guestCode = localStorage.getItem("vs_code") || "481920#";
+    let apiKey = localStorage.getItem("vs_key") || "";
+    let geminiModel = localStorage.getItem("vs_model") || "gemini-2.5-flash";
+    let mapInstance = null;
+
+    const infoCard = document.getElementById("infoCard");
+    const messagesEl = document.getElementById("messages");
+    const chipsRow = document.getElementById("chipsRow");
+    const chatInput = document.getElementById("chatInput");
+    const modeBadge = document.getElementById("modeBadge");
+    const guestCodeBtn = document.getElementById("guestCodeBtn");
+
+    function showToast(txt) {
+      const t = document.getElementById("toast");
+      t.textContent = txt;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 1500);
+    }
+
+    function copyText(txt) {
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      showToast(`Copiato: ${txt}`);
+    }
+
+    function stripMarkdown(str) {
+      return String(str).replace(/\*\*/g, "");
+    }
+
+    function initMiniMap() {
+      if (typeof L === "undefined") {
+        document.getElementById("miniMap").innerHTML = '<div style="padding:16px;font-size:12px;">Anteprima mappa non disponibile offline.</div>';
+        return;
+      }
+      if (mapInstance) {
+        mapInstance.remove();
+        mapInstance = null;
+      }
+      mapInstance = L.map("miniMap", { zoomControl: true }).setView(KB.coords, 15);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(mapInstance);
+
+      const pois = [
+        { pos: KB.coords, label: "Villa Solmare Suites" },
+        { pos: [45.6411, 13.0466], label: "Parcheggio Piazza del Sole (150 m)" },
+        { pos: [45.6406, 13.0485], label: "Despar Express (300 m)" },
+        { pos: [45.6373, 13.0454], label: "Spiaggia Settore 12 (400 m)" },
+        { pos: [45.6402, 13.0432], label: "Pizzeria Da Gigi" }
+      ];
+      pois.forEach(p => L.marker(p.pos).addTo(mapInstance).bindPopup(p.label));
+    }
+
+    function renderPanels(panel) {
+      const t = TEXTS[lang];
+      const map = {
+        wifi: `
+          <div class="info-head"><span class="info-title">Wi-Fi Suite</span><button class="close-link" data-close>OK</button></div>
+          <div class="kv-row"><span>SSID</span><strong>${KB.wifiSsid}</strong><button class="copy-btn" data-copy="${KB.wifiSsid}">Copia</button></div>
+          <div class="kv-row"><span>Password</span><strong>${KB.wifiPass}</strong><button class="copy-btn" data-copy="${KB.wifiPass}">Copia</button></div>
+        `,
+        access: `
+          <div class="info-head"><span class="info-title">${t.q_access}</span><button class="close-link" data-close>OK</button></div>
+          <div class="kv-row"><span>Check-in</span><strong>${t.checkin.replace("{code}", guestCode)}</strong></div>
+          <div class="kv-row"><span>Check-out</span><strong>${t.checkout}</strong></div>
+          <div class="kv-row"><span>Bagagli</span><span>${t.luggage}</span><button class="copy-btn" data-copy="2580#">2580#</button></div>
+          <div class="kv-row"><span>Auto</span><span>${t.parking}</span></div>
+        `,
+        map: `
+          <div class="info-head"><span class="info-title">${t.q_map}</span><button class="close-link" data-close>OK</button></div>
+          <div id="miniMap"></div>
+          <div class="map-note">Villa Solmare · Piazza del Sole · Despar · Settore 12 · Da Gigi</div>
+          <div class="action-links">
+            <a class="pill-link" href="${KB.mapsUrl}" target="_blank" rel="noopener">Google Maps</a>
+          </div>
+        `,
+        costs: `
+          <div class="info-head"><span class="info-title">${t.q_costs}</span><button class="close-link" data-close>OK</button></div>
+          <div class="kv-row"><span style="white-space:pre-line;">${t.extrasReply}</span></div>
+        `,
+        rules: `
+          <div class="info-head"><span class="info-title">${t.q_rules}</span><button class="close-link" data-close>OK</button></div>
+          <div class="kv-row"><span>Clima</span><span>${t.climate}</span></div>
+          <div class="kv-row"><span>Rifiuti</span><span>${t.recycling}</span></div>
+          <div class="kv-row"><span>Bici</span><span>${t.bike}</span><button class="copy-btn" data-copy="${KB.bikeCode}">Copia</button></div>
+        `,
+        sos: `
+          <div class="info-head"><span class="info-title">SOS & Host</span><button class="close-link" data-close>OK</button></div>
+          <div class="kv-row"><span>Host</span><strong>${KB.host} (${KB.phone})</strong></div>
+          <div class="action-links">
+            <a class="pill-link" href="${KB.wa}" target="_blank" rel="noopener">WhatsApp Marco</a>
+            <a class="pill-link secondary" href="tel:+393401234567">Chiama</a>
+          </div>
+        `
+      };
+      infoCard.innerHTML = map[panel] || "";
+      infoCard.classList.toggle("open", Boolean(map[panel]));
+      document.querySelectorAll(".quick-btn").forEach(b => b.classList.toggle("active", b.dataset.panel === panel));
+      if (panel === "map") setTimeout(initMiniMap, 60);
+    }
+
+    function appendMsg(text, role = "bot") {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = stripMarkdown(text);
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function detectLangFromQuery(q) {
+      const s = q.toLowerCase();
+      if (/\b(where|what|can|check|beach|parking|wifi|bike|free|late|early|extra|fees?)\b/.test(s)) return "en";
+      if (/\b(wo|wann|kann|strand|parkplatz|wlan|fahrrad|gratis|rabatt|kosten|zusatz)\b/.test(s)) return "de";
+      return lang;
+    }
+
+    function localAnswer(q) {
+      const activeLang = apiKey ? lang : detectLangFromQuery(q);
+      const t = TEXTS[activeLang] || TEXTS.it;
+      const s = q.toLowerCase();
+
+      const asksExtra =
+        /\b(late|early|extra|extras|fees?|supplement|rabatt|discount|kosten|zusatz|ritardo|proroga|biancheria|pulizia|tassa|kurtaxe)\b/.test(s) ||
+        (s.includes("sconto") && !/bici|bike|fahrrad/.test(s)) ||
+        ((s.includes("gratis") || s.includes("free") || s.includes("più tardi") || s.includes("rimanere")) &&
+          !/parchegg|park|bagagl|luggage|gepäck/.test(s));
+
+      if (asksExtra) {
+        if (/bici|bike|fahrrad/.test(s)) return t.bike;
+        return t.extrasReply;
+      }
+
+      if (/wifi|wi-fi|wlan|password|passwort/.test(s)) return t.wifi;
+      if (/check-?out|partenza|abreise/.test(s)) return t.checkout;
+      if (/check-?in|entrare|codice|code|zugang/.test(s)) return t.checkin.replace("{code}", guestCode);
+      if (/bagagl|luggage|gepäck|deposito/.test(s)) return t.luggage;
+      if (/parchegg|park|auto/.test(s)) return t.parking;
+      if (/plastik|plastic|differenziat|müll|rifiuti|recycling/.test(s)) return t.recycling;
+      if (/\b(clima|condizionatore|aria condizionata|aircon|klimaanlage|induzione|induction)\b/.test(s)) return t.climate;
+      if (/bici|bike|fahrrad/.test(s)) return t.bike;
+      if (/mappa|map|karte|indirizzo|address|adresse/.test(s)) {
+        renderPanels("map");
+        return t.mapReply;
+      }
+      if (/mangiar|pizza|pesce|colazion|food|essen|frühstück/.test(s)) return t.food;
+      if (/spiaggia|beach|strand|mare/.test(s)) return t.beach;
+      return t.fallback;
+    }
+
+    async function askConcierge(question) {
+      appendMsg(question, "user");
+      if (!apiKey) {
+        setTimeout(() => appendMsg(localAnswer(question), "bot"), 180);
+        return;
+      }
+
+      const langName = lang === "en" ? "English" : lang === "de" ? "German" : "Italian";
+      const systemPrompt = `You are the official concierge of Villa Solmare Suites (${KB.address}). Answer strictly in ${langName} (or the guest's language), no markdown asterisks (**), short and direct, using ONLY these facts:
+- Guest code: ${guestCode}
+- ${TEXTS[lang].checkin.replace("{code}", guestCode)}
+- ${TEXTS[lang].checkout}
+- ${TEXTS[lang].luggage}
+- ${TEXTS[lang].parking}
+- ${TEXTS[lang].wifi}
+- ${TEXTS[lang].climate}
+- ${TEXTS[lang].recycling}
+- ${TEXTS[lang].bike}
+- ${TEXTS[lang].food}
+- ${TEXTS[lang].beach}
+- Extras: ${TEXTS[lang].extrasReply}
+If unknown, refer to Marco on WhatsApp (${KB.phone}).`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: question }] }]
+          })
+        });
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        appendMsg(text || localAnswer(question), "bot");
+      } catch {
+        appendMsg(localAnswer(question), "bot");
+      }
+    }
+
+    function applyLang(nextLang, resetWelcome = false) {
+      lang = nextLang;
+      const t = TEXTS[lang];
+      document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === lang));
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        el.textContent = t[el.dataset.i18n];
+      });
+      document.getElementById("chatLabel").textContent = t.chatLabel;
+      chatInput.placeholder = t.placeholder;
+      document.getElementById("sendBtn").textContent = t.send;
+
+      chipsRow.innerHTML = "";
+      t.chips.forEach(txt => {
+        const c = document.createElement("button");
+        c.className = "chip";
+        c.type = "button";
+        c.textContent = txt;
+        c.onclick = () => askConcierge(txt);
+        chipsRow.appendChild(c);
+      });
+
+      if (resetWelcome) {
+        messagesEl.innerHTML = "";
+        appendMsg(t.welcome, "bot");
+      }
+    }
+
+    function syncHeader() {
+      guestCodeBtn.textContent = `Cod. ${guestCode}`;
+      modeBadge.textContent = apiKey ? `Live (${geminiModel})` : "Demo Locale Attiva";
+    }
+
+    document.querySelectorAll(".quick-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = btn.dataset.panel;
+        if (btn.classList.contains("active")) {
+          infoCard.classList.remove("open");
+          btn.classList.remove("active");
+        } else {
+          renderPanels(p);
+        }
+      });
+    });
+
+    infoCard.addEventListener("click", e => {
+      if (e.target.matches("[data-close]")) {
+        infoCard.classList.remove("open");
+        document.querySelectorAll(".quick-btn").forEach(b => b.classList.remove("active"));
+      }
+      if (e.target.matches("[data-copy]")) copyText(e.target.dataset.copy);
+    });
+
+    guestCodeBtn.addEventListener("click", () => copyText(guestCode));
+
+    document.querySelectorAll(".lang-btn").forEach(b => {
+      b.addEventListener("click", () => applyLang(b.dataset.lang, true));
+    });
+
+    document.getElementById("chatForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const val = chatInput.value.trim();
+      if (!val) return;
+      chatInput.value = "";
+      askConcierge(val);
+    });
+
+    const modal = document.getElementById("settingsModal");
+    document.getElementById("openSettings").addEventListener("click", () => {
+      document.getElementById("codeInput").value = guestCode;
+      document.getElementById("apiKeyInput").value = apiKey;
+      document.getElementById("modelInput").value = geminiModel;
+      modal.classList.add("open");
+    });
+
+    modal.addEventListener("click", e => { if (e.target === modal) modal.classList.remove("open"); });
+
+    document.getElementById("saveSettingsBtn").addEventListener("click", () => {
+      guestCode = document.getElementById("codeInput").value.trim() || "481920#";
+      apiKey = document.getElementById("apiKeyInput").value.trim();
+      geminiModel = document.getElementById("modelInput").value.trim() || "gemini-2.5-flash";
+      localStorage.setItem("vs_code", guestCode);
+      localStorage.setItem("vs_key", apiKey);
+      localStorage.setItem("vs_model", geminiModel);
+      syncHeader();
+      modal.classList.remove("open");
+      showToast("Impostazioni salvate");
+    });
+
+    document.getElementById("clearKeyBtn").addEventListener("click", () => {
+      apiKey = "";
+      localStorage.removeItem("vs_key");
+      document.getElementById("apiKeyInput").value = "";
+      syncHeader();
+      showToast("Chiave rimossa");
+    });
+
+    syncHeader();
+    applyLang("it", true);
+  </script>
+</body>
+</html>
